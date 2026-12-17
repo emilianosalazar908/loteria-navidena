@@ -1,0 +1,2058 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🎄 Lotería Navideña en Tiempo Real</title>
+
+  <!-- Tailwind CSS desde CDN para diseño responsivo y moderno -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Tipografía festiva para títulos y limpia para la interfaz -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+
+  <style>
+    :root {
+      --pine-dark: #072217;
+      --pine-mid: #0f3d2a;
+      --xmas-red: #b91c1c;
+      --xmas-red-bright: #dc2626;
+      --xmas-gold: #f59e0b;
+      --xmas-gold-light: #fde68a;
+      --snow-white: #f8fafc;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top center, #134e35 0%, #09291c 55%, #051810 100%);
+      color: var(--snow-white);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .font-festive {
+      font-family: 'Mountains of Christmas', cursive;
+    }
+
+    /* Copos de nieve animados en el fondo (no bloquean clics) */
+    #snow-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Confeti de celebración */
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 60;
+    }
+
+    .app-container {
+      position: relative;
+      z-index: 10;
+    }
+
+    /* Efecto cristal festivo */
+    .glass-card {
+      background: rgba(15, 52, 37, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(253, 230, 138, 0.22);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    }
+
+    .glass-panel {
+      background: rgba(7, 34, 23, 0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    /* Botones con relieve festivo */
+    .btn-gold {
+      background: linear-gradient(135deg, #fbbf24 0%, #d97706 100%);
+      color: #1f1300;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-gold:hover:not(:disabled) {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.55);
+    }
+
+    .btn-gold:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-red {
+      background: linear-gradient(135deg, #ef4444 0%, #991b1b 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(220, 38, 38, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-red:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .btn-red:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn-green {
+      background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+
+    .btn-green:hover:not(:disabled) {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    /* Animación de carta nueva */
+    @keyframes cardFlipIn {
+      0% {
+        opacity: 0;
+        transform: perspective(800px) rotateY(-85deg) scale(0.85);
+      }
+
+      65% {
+        opacity: 1;
+        transform: perspective(800px) rotateY(10deg) scale(1.03);
+      }
+
+      100% {
+        opacity: 1;
+        transform: perspective(800px) rotateY(0deg) scale(1);
+      }
+    }
+
+    .animate-card-in {
+      animation: cardFlipIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Animación de ficha al colocarla */
+    @keyframes tokenDrop {
+      0% {
+        transform: scale(1.9) rotate(-18deg);
+        opacity: 0;
+      }
+
+      65% {
+        transform: scale(0.92) rotate(5deg);
+        opacity: 1;
+      }
+
+      100% {
+        transform: scale(1) rotate(0deg);
+        opacity: 1;
+      }
+    }
+
+    .animate-token {
+      animation: tokenDrop 0.28s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* Pulso dorado para botón Lotería */
+    @keyframes pulseGold {
+
+      0%,
+      100% {
+        box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.7);
+      }
+
+      50% {
+        box-shadow: 0 0 0 12px rgba(251, 191, 36, 0);
+      }
+    }
+
+    .pulse-gold {
+      animation: pulseGold 2s infinite;
+    }
+
+    /* Scrollbar sutil */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.2);
+      border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: rgba(253, 230, 138, 0.35);
+      border-radius: 999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(253, 230, 138, 0.55);
+    }
+
+    /* Casilla de la tabla */
+    .loteria-cell {
+      aspect-ratio: 3 / 3.4;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.12s ease, box-shadow 0.15s ease;
+    }
+
+    .loteria-cell:active {
+      transform: scale(0.96);
+    }
+  </style>
+</head>
+
+<body class="antialiased selection:bg-amber-400 selection:text-emerald-950">
+
+  <!-- Lienzo de nieve cayendo en el fondo -->
+  <canvas id="snow-canvas"></canvas>
+  <!-- Lienzo de confeti para celebrar al ganador -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Contenedor de notificaciones Toast -->
+  <div id="toast-container"
+    class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-xs sm:max-w-sm pointer-events-none"></div>
+
+  <!-- Banner de aviso si faltan credenciales de Firebase fuera de la vista previa -->
+  <div id="firebase-warning-banner"
+    class="hidden relative z-40 bg-amber-500 text-amber-950 px-4 py-3 text-center text-sm font-semibold shadow-lg">
+    ⚠️ Estás ejecutando este archivo sin credenciales de Firebase configuradas. Abre el código HTML y pega tu <code
+      class="bg-amber-200/80 px-1.5 py-0.5 rounded">firebaseConfig</code> en la sección marcada.
+  </div>
+
+  <!-- Contenedor principal -->
+  <div class="app-container max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 min-h-screen flex flex-col">
+
+    <!-- Encabezado global compacto -->
+    <header class="flex items-center justify-between gap-3 mb-5">
+      <div class="flex items-center gap-2.5 cursor-pointer" id="header-logo" title="Lotería Navideña">
+        <div
+          class="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-gradient-to-br from-red-600 to-red-800 border-2 border-amber-300/80 flex items-center justify-center text-2xl shadow-lg">
+          🎄
+        </div>
+        <div>
+          <h1 class="font-festive text-2xl sm:text-3xl font-bold text-amber-300 leading-none tracking-wide drop-shadow">
+            Lotería Navideña
+          </h1>
+          <p class="text-[11px] sm:text-xs text-emerald-200/80 font-medium">
+            ¡Corre y se va corriendo en tiempo real!
+          </p>
+        </div>
+      </div>
+
+      <!-- Indicador de sala activa y botón salir -->
+      <div id="header-room-info" class="hidden items-center gap-2 sm:gap-3">
+        <div class="glass-panel px-3 py-1.5 rounded-xl flex items-center gap-2 border border-amber-300/30">
+          <span class="text-xs text-emerald-200 hidden sm:inline">Sala:</span>
+          <span id="header-room-code"
+            class="font-mono font-extrabold text-amber-300 tracking-widest text-sm sm:text-base">-----</span>
+          <button id="btn-copy-header"
+            class="text-xs bg-amber-400/20 hover:bg-amber-400/35 text-amber-200 px-2 py-1 rounded-lg transition"
+            title="Copiar código">
+            📋
+          </button>
+        </div>
+        <button id="btn-leave-room"
+          class="bg-red-900/70 hover:bg-red-800 border border-red-400/30 text-red-100 text-xs sm:text-sm font-semibold px-3 py-2 rounded-xl transition">
+          Salir
+        </button>
+      </div>
+    </header>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 1: LOBBY INICIAL (BIENVENIDA)                                 -->
+    <!-- =================================================================== -->
+    <main id="view-lobby" class="flex-1 flex flex-col items-center justify-center py-4">
+      <div class="text-center max-w-2xl mx-auto mb-8">
+        <div
+          class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-600/25 border border-red-400/40 text-amber-200 text-xs sm:text-sm font-semibold mb-4">
+          <span>✨</span> Edición Especial Mexicana • Multijugador en Vivo <span>🪅</span>
+        </div>
+        <h2 class="font-festive text-5xl sm:text-6xl font-bold text-white drop-shadow-md mb-3">
+          ¡Feliz Lotería Navideña!
+        </h2>
+        <p class="text-emerald-100/85 text-sm sm:text-base">
+          Reúne a tu familia y amigos. El moderador canta las cartas y todos juegan desde su celular o computadora con
+          sincronización instantánea.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-4xl">
+        <!-- Tarjeta: Crear Sala (Moderador) -->
+        <section class="glass-card rounded-3xl p-6 sm:p-7 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -top-10 -right-10 text-8xl opacity-10 pointer-events-none select-none">🎅</div>
+          <div>
+            <div
+              class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-400 to-amber-600 text-3xl flex items-center justify-center shadow-lg mb-4">
+              🎙️
+            </div>
+            <h3 class="text-2xl font-extrabold text-amber-300 mb-1">Crear Sala (Moderador)</h3>
+            <p class="text-sm text-emerald-100/80 mb-5">
+              Genera un código único, canta las 36 cartas navideñas, controla el ritmo y verifica a los ganadores.
+            </p>
+
+            <div class="space-y-3 mb-6">
+              <label class="block text-xs font-bold uppercase tracking-wider text-amber-200/90">
+                Modo de Victoria
+              </label>
+              <select id="select-victory-mode"
+                class="w-full bg-emerald-950/80 border border-amber-300/35 rounded-xl px-4 py-3 text-sm font-semibold text-white focus:outline-none focus:ring-2 focus:ring-amber-400">
+                <option value="linea">📏 Línea (Horizontal, Vertical o Diagonal)</option>
+                <option value="llena">🏆 Tabla Llena (Las 16 casillas)</option>
+                <option value="esquinas">📐 4 Esquinas</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="btn-create-room"
+            class="btn-gold w-full py-3.5 px-6 rounded-2xl font-extrabold text-base flex items-center justify-center gap-2">
+            <span>✨ Crear Nueva Sala</span>
+          </button>
+        </section>
+
+        <!-- Tarjeta: Unirse a Sala (Jugador) -->
+        <section class="glass-card rounded-3xl p-6 sm:p-7 flex flex-col justify-between relative overflow-hidden">
+          <div class="absolute -top-10 -right-10 text-8xl opacity-10 pointer-events-none select-none">🎁</div>
+          <div>
+            <div
+              class="w-14 h-14 rounded-2xl bg-gradient-to-br from-red-500 to-red-700 text-3xl flex items-center justify-center shadow-lg mb-4">
+              🎟️
+            </div>
+            <h3 class="text-2xl font-extrabold text-white mb-1">Unirse a Sala (Jugador)</h3>
+            <p class="text-sm text-emerald-100/80 mb-5">
+              Ingresa tu nombre y el código de 5 letras que te compartió el moderador para elegir tu tabla exclusiva.
+            </p>
+
+            <div class="space-y-4 mb-6">
+              <div>
+                <label for="input-player-name"
+                  class="block text-xs font-bold uppercase tracking-wider text-emerald-200 mb-1.5">
+                  Tu Nombre
+                </label>
+                <input id="input-player-name" type="text" maxlength="20" placeholder="Ej. Sofía, Tío Beto, Carlitos..."
+                  class="w-full bg-emerald-950/80 border border-emerald-400/35 rounded-xl px-4 py-3 text-sm font-semibold text-white placeholder-emerald-300/40 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              </div>
+
+              <div>
+                <label for="input-room-code"
+                  class="block text-xs font-bold uppercase tracking-wider text-emerald-200 mb-1.5">
+                  Código de Sala
+                </label>
+                <input id="input-room-code" type="text" maxlength="6" placeholder="Ej. N4V7K"
+                  class="w-full bg-emerald-950/80 border border-emerald-400/35 rounded-xl px-4 py-3 text-base font-mono font-extrabold uppercase tracking-widest text-amber-300 placeholder-emerald-300/40 focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              </div>
+            </div>
+          </div>
+
+          <button id="btn-join-room"
+            class="btn-red w-full py-3.5 px-6 rounded-2xl font-extrabold text-base flex items-center justify-center gap-2">
+            <span>🎄 Entrar a la Sala</span>
+          </button>
+        </section>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 2: PANEL DEL MODERADOR                                        -->
+    <!-- =================================================================== -->
+    <main id="view-moderator" class="hidden flex-1 flex-col gap-5">
+      <!-- Barra superior de información de la sala -->
+      <div class="glass-card rounded-2xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex flex-wrap items-center gap-3 sm:gap-5">
+          <div>
+            <span class="text-[11px] uppercase tracking-wider text-emerald-300 font-bold block">Código para
+              compartir</span>
+            <div class="flex items-center gap-2 mt-0.5">
+              <span id="mod-room-code"
+                class="font-mono text-2xl sm:text-3xl font-black text-amber-300 tracking-widest">-----</span>
+              <button id="btn-copy-mod-code"
+                class="bg-amber-400/20 hover:bg-amber-400/35 border border-amber-300/40 text-amber-200 text-xs font-bold px-3 py-1.5 rounded-xl transition">
+                📋 Copiar
+              </button>
+            </div>
+          </div>
+
+          <div class="h-10 w-px bg-white/15 hidden sm:block"></div>
+
+          <div>
+            <span class="text-[11px] uppercase tracking-wider text-emerald-300 font-bold block">Modo de Victoria</span>
+            <select id="mod-victory-mode"
+              class="mt-0.5 bg-emerald-950/90 border border-amber-300/30 rounded-xl px-3 py-1.5 text-xs sm:text-sm font-bold text-amber-100 focus:outline-none focus:ring-2 focus:ring-amber-400">
+              <option value="linea">📏 Línea (H, V o D)</option>
+              <option value="llena">🏆 Tabla Llena</option>
+              <option value="esquinas">📐 4 Esquinas</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Toggle Voz del Gritón -->
+          <button id="btn-toggle-voice"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition flex items-center gap-1.5 bg-emerald-800/70 border-emerald-400/40 text-emerald-100">
+            <span id="voice-icon">🔊</span>
+            <span>Voz: <strong id="voice-status">ON</strong></span>
+          </button>
+
+          <!-- Botón Reiniciar Partida -->
+          <button id="btn-reset-game"
+            class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-red-900/70 hover:bg-red-800 border border-red-400/40 text-red-100 transition">
+            🔄 Nueva Partida
+          </button>
+        </div>
+      </div>
+
+      <!-- Cuerpo principal del moderador -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <!-- Columna Izquierda: Carta Actual + Controles -->
+        <div class="lg:col-span-5 flex flex-col gap-4">
+          <div class="glass-card rounded-3xl p-5 sm:p-6 text-center flex flex-col items-center">
+            <div class="w-full flex items-center justify-between text-xs font-bold text-emerald-200 mb-3">
+              <span>CARTA ACTUAL</span>
+              <span id="mod-deck-counter"
+                class="bg-emerald-950/80 border border-amber-300/30 text-amber-300 px-3 py-1 rounded-full">
+                0 / 36
+              </span>
+            </div>
+
+            <!-- Tarjeta visual de la carta actual -->
+            <div id="mod-current-card-slot"
+              class="w-full max-w-[260px] aspect-[3/4] rounded-3xl border-4 border-amber-300/70 shadow-2xl flex flex-col items-center justify-between p-5 bg-gradient-to-b from-emerald-900 to-emerald-950 mb-5">
+              <div class="text-xs uppercase tracking-widest text-amber-200/70 font-bold">Mazo Listo</div>
+              <div class="text-7xl">🎄</div>
+              <div>
+                <p class="font-festive text-3xl text-amber-300 font-bold">¡Listos para jugar!</p>
+                <p class="text-xs text-emerald-200/80 mt-1">Presiona "Sacar Carta" para comenzar</p>
+              </div>
+            </div>
+
+            <!-- Botones de acción del gritón -->
+            <div class="w-full flex flex-col gap-3">
+              <button id="btn-draw-card"
+                class="btn-gold w-full py-4 px-6 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2">
+                <span>🎴 ¡Sacar Carta!</span>
+              </button>
+
+              <!-- Modo Automático -->
+              <div
+                class="flex items-center justify-between gap-3 bg-emerald-950/70 border border-white/10 rounded-2xl p-3">
+                <div class="text-left">
+                  <p class="text-xs font-bold text-white">Modo Automático (cada 6s)</p>
+                  <p id="auto-draw-status" class="text-[11px] text-emerald-300/80">Detenido</p>
+                </div>
+                <button id="btn-toggle-auto"
+                  class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-700 hover:bg-emerald-600 text-white transition">
+                  ▶ Iniciar Auto
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Columna Derecha: Jugadores Conectados + Historial -->
+        <div class="lg:col-span-7 flex flex-col gap-5">
+          <!-- Panel de Jugadores en Tiempo Real -->
+          <section class="glass-card rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-extrabold text-lg text-amber-300 flex items-center gap-2">
+                <span>👥 Jugadores en Sala</span>
+                <span id="mod-players-count"
+                  class="text-xs bg-amber-400/20 text-amber-200 px-2.5 py-0.5 rounded-full">0</span>
+              </h3>
+              <span class="text-xs text-emerald-300/80">Actualización en vivo</span>
+            </div>
+
+            <div id="mod-players-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-60 overflow-y-auto pr-1">
+              <div class="col-span-full text-center py-6 text-emerald-200/60 text-sm">
+                Esperando a que se unan jugadores con el código...
+              </div>
+            </div>
+          </section>
+
+          <!-- Historial de Cartas Salidas -->
+          <section class="glass-card rounded-3xl p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-extrabold text-lg text-white flex items-center gap-2">
+                <span>📜 Historial de Cartas</span>
+              </h3>
+              <span id="mod-history-badge"
+                class="text-xs font-bold text-emerald-200 bg-emerald-950/80 px-3 py-1 rounded-full">
+                0 salidas
+              </span>
+            </div>
+
+            <div id="mod-history-grid"
+              class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-72 overflow-y-auto pr-1">
+              <div class="col-span-full text-center py-6 text-emerald-200/60 text-sm">
+                Aún no ha salido ninguna carta.
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 3: GALERÍA DE SELECCIÓN DE TABLAS (JUGADOR)                   -->
+    <!-- =================================================================== -->
+    <main id="view-board-select" class="hidden flex-1 flex-col gap-5">
+      <div class="glass-card rounded-3xl p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Paso 1 de 2</span>
+          <h2 class="text-2xl sm:text-3xl font-extrabold text-white mt-0.5">
+            Elige tu Tabla Navideña, <span id="select-player-name" class="text-amber-300">Jugador</span>
+          </h2>
+          <p class="text-xs sm:text-sm text-emerald-100/80 mt-1">
+            Cada tabla es exclusiva: cuando alguien la elige, se bloquea al instante para los demás.
+          </p>
+        </div>
+        <div class="glass-panel px-4 py-2.5 rounded-2xl text-right">
+          <span class="text-[11px] uppercase tracking-wider text-emerald-300 font-bold block">Modo de juego</span>
+          <span id="select-victory-mode-label" class="text-sm font-extrabold text-amber-300">Línea</span>
+        </div>
+      </div>
+
+      <!-- Cuadrícula de las 10 tablas disponibles -->
+      <div id="boards-gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <!-- Renderizado dinámicamente por JS -->
+      </div>
+    </main>
+
+    <!-- =================================================================== -->
+    <!-- VISTA 4: JUEGO EN VIVO (JUGADOR)                                    -->
+    <!-- =================================================================== -->
+    <main id="view-player-game" class="hidden flex-1 flex-col gap-4 max-w-4xl mx-auto w-full">
+      <!-- Barra superior: Carta actual cantada por el moderador -->
+      <div class="glass-card rounded-3xl p-3.5 sm:p-4 flex items-center justify-between gap-3 sm:gap-5">
+        <div class="flex items-center gap-3 sm:gap-4 min-w-0">
+          <!-- Mini tarjeta de la carta actual -->
+          <div id="player-current-card-box"
+            class="w-16 h-20 sm:w-20 sm:h-24 rounded-2xl border-2 border-amber-300/80 bg-emerald-950 flex flex-col items-center justify-center shrink-0 shadow-lg">
+            <span class="text-3xl sm:text-4xl">🎄</span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 mb-0.5">
+              <span
+                class="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider bg-red-600/80 text-white px-2 py-0.5 rounded-full">
+                Carta Actual
+              </span>
+              <span id="player-deck-counter" class="text-xs font-bold text-amber-300">0 / 36</span>
+            </div>
+            <h3 id="player-current-card-name" class="text-lg sm:text-2xl font-extrabold text-white truncate">
+              Esperando al moderador...
+            </h3>
+            <p id="player-current-card-rhyme" class="text-xs sm:text-sm text-emerald-200/85 line-clamp-2 italic">
+              Pronto comenzará la partida
+            </p>
+          </div>
+        </div>
+
+        <!-- Botón para ver últimas cartas -->
+        <button id="btn-toggle-player-history"
+          class="shrink-0 glass-panel hover:bg-emerald-800/60 px-3 py-2 rounded-xl text-xs font-bold text-amber-200 border border-amber-300/30 transition flex flex-col items-center">
+          <span class="text-base">📜</span>
+          <span>Últimas</span>
+        </button>
+      </div>
+
+      <!-- Tira desplegable de últimas cartas salidas -->
+      <div id="player-history-drawer" class="hidden glass-panel rounded-2xl p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-bold text-amber-300 uppercase tracking-wider">Cartas que ya salieron</span>
+          <button id="btn-close-player-history" class="text-xs text-emerald-300 hover:text-white">Cerrar ✕</button>
+        </div>
+        <div id="player-history-strip" class="flex gap-2 overflow-x-auto pb-1">
+          <span class="text-xs text-emerald-200/60">Ninguna todavía</span>
+        </div>
+      </div>
+
+      <!-- Controles del jugador: Info de tabla, selector de ficha y cambiar tabla -->
+      <div class="flex flex-wrap items-center justify-between gap-3 px-1">
+        <div class="flex items-center gap-2">
+          <span id="player-board-badge"
+            class="bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs sm:text-sm font-extrabold px-3 py-1.5 rounded-xl">
+            Tabla #1
+          </span>
+          <span id="player-victory-badge"
+            class="bg-emerald-900/80 border border-emerald-400/30 text-emerald-200 text-xs font-bold px-3 py-1.5 rounded-xl">
+            Meta: Línea
+          </span>
+          <button id="btn-change-board"
+            class="hidden bg-white/10 hover:bg-white/20 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition">
+            🔄 Cambiar Tabla
+          </button>
+        </div>
+
+        <!-- Selector de ficha navideña -->
+        <div class="flex items-center gap-1.5 bg-emerald-950/80 border border-white/10 p-1 rounded-xl">
+          <span class="text-[11px] font-bold text-emerald-300 px-1.5 hidden sm:inline">Ficha:</span>
+          <button data-token="🫘"
+            class="token-btn w-8 h-8 rounded-lg flex items-center justify-center text-lg bg-amber-400/30 border border-amber-300 transition"
+            title="Frijolito clásico">🫘</button>
+          <button data-token="⭐"
+            class="token-btn w-8 h-8 rounded-lg flex items-center justify-center text-lg hover:bg-white/10 transition"
+            title="Estrella dorada">⭐</button>
+          <button data-token="🔴"
+            class="token-btn w-8 h-8 rounded-lg flex items-center justify-center text-lg hover:bg-white/10 transition"
+            title="Esfera roja">🔴</button>
+          <button data-token="❄️"
+            class="token-btn w-8 h-8 rounded-lg flex items-center justify-center text-lg hover:bg-white/10 transition"
+            title="Copo de nieve">❄️</button>
+        </div>
+      </div>
+
+      <!-- TABLA 4x4 DEL JUGADOR -->
+      <div class="glass-card rounded-3xl p-3 sm:p-5 border-2 border-amber-300/40">
+        <div id="player-board-grid" class="grid grid-cols-4 gap-2 sm:gap-3">
+          <!-- 16 casillas renderizadas por JS -->
+        </div>
+      </div>
+
+      <!-- Botón destacado de ¡LOTERÍA! -->
+      <div class="pb-4">
+        <button id="btn-call-loteria"
+          class="btn-gold pulse-gold w-full py-4 px-6 rounded-2xl font-black text-xl sm:text-2xl tracking-wide flex items-center justify-center gap-3">
+          <span>🔔</span>
+          <span>¡LOTERÍA!</span>
+          <span>🎉</span>
+        </button>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL DE VERIFICACIÓN DE ¡LOTERÍA! (SOLO MODERADOR)                 -->
+  <!-- =================================================================== -->
+  <div id="modal-verify-claim"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="glass-card rounded-3xl max-w-xl w-full p-5 sm:p-6 border-2 border-amber-400 shadow-2xl my-auto">
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <div>
+          <span
+            class="inline-block bg-red-600 text-white text-xs font-extrabold uppercase tracking-wider px-3 py-1 rounded-full mb-1 animate-bounce">
+            🔔 ¡Grito de Lotería!
+          </span>
+          <h3 class="text-2xl font-extrabold text-amber-300">
+            <span id="verify-player-name">Jugador</span> dice ¡LOTERÍA!
+          </h3>
+          <p class="text-xs sm:text-sm text-emerald-200">
+            <span id="verify-board-info">Tabla #1</span> • Modo: <strong id="verify-mode-info">Línea</strong>
+          </p>
+        </div>
+      </div>
+
+      <!-- Resultado del verificador automático -->
+      <div id="verify-auto-result" class="rounded-2xl p-3.5 mb-4 text-sm font-bold flex items-center gap-3">
+        <!-- Se llena dinámicamente -->
+      </div>
+
+      <!-- Leyenda rápida -->
+      <div class="flex flex-wrap gap-3 text-[11px] font-semibold text-emerald-100 mb-3">
+        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-emerald-500 inline-block"></span> Salió y
+          marcada</span>
+        <span class="flex items-center gap-1"><span class="w-3 h-3 rounded bg-red-500 inline-block"></span> NO ha salido
+          (error)</span>
+        <span class="flex items-center gap-1"><span
+            class="w-3 h-3 rounded border border-emerald-400 inline-block"></span> Salió (sin marcar)</span>
+      </div>
+
+      <!-- Cuadrícula 4x4 de verificación -->
+      <div id="verify-board-grid" class="grid grid-cols-4 gap-2 mb-5">
+        <!-- 16 casillas -->
+      </div>
+
+      <!-- Botones de decisión del moderador -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button id="btn-confirm-winner" class="btn-green py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base">
+          🏆 Confirmar Ganador
+        </button>
+        <button id="btn-reject-claim" class="btn-red py-3.5 px-4 rounded-2xl font-extrabold text-sm sm:text-base">
+          ❌ Seguir Jugando (Falsa Alarma)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL DE CELEBRACIÓN DEL GANADOR (PARA TODOS)                       -->
+  <!-- =================================================================== -->
+  <div id="modal-winner"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      class="glass-card rounded-3xl max-w-md w-full p-7 text-center border-2 border-amber-300 shadow-2xl relative overflow-hidden">
+      <div class="text-6xl mb-3 animate-bounce">🏆</div>
+      <h2 class="font-festive text-5xl font-bold text-amber-300 mb-2">¡Tenemos Ganador!</h2>
+      <p class="text-2xl font-extrabold text-white mb-1" id="winner-name-display">Nombre</p>
+      <p class="text-sm text-emerald-200 mb-6" id="winner-details-display">Ganó con la Tabla #1 (Línea)</p>
+      <button id="btn-close-winner-modal" class="btn-gold w-full py-3.5 px-6 rounded-2xl font-extrabold text-base">
+        🎄 ¡Felicidades! Cerrar
+      </button>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- MODAL DE CONFIRMACIÓN GENÉRICO (SIN confirm() NATIVO)               -->
+  <!-- =================================================================== -->
+  <div id="modal-confirm"
+    class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="glass-card rounded-3xl max-w-sm w-full p-6 text-center border border-amber-300/40 shadow-2xl">
+      <div class="text-4xl mb-2">🎄</div>
+      <h3 id="confirm-title" class="text-xl font-extrabold text-white mb-2">¿Estás seguro?</h3>
+      <p id="confirm-message" class="text-sm text-emerald-100/80 mb-5">Esta acción reiniciará la partida actual.</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button id="btn-confirm-cancel"
+          class="bg-white/10 hover:bg-white/20 text-white py-2.5 px-4 rounded-xl font-bold text-sm transition">
+          Cancelar
+        </button>
+        <button id="btn-confirm-ok" class="btn-red py-2.5 px-4 rounded-xl font-bold text-sm">
+          Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =================================================================== -->
+  <!-- LÓGICA DE LA APLICACIÓN Y FIREBASE FIRESTORE (ES MODULE)            -->
+  <!-- =================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import {
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      getDoc,
+      updateDoc,
+      onSnapshot,
+      runTransaction
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // 🔥 CONFIGURACIÓN DE FIREBASE (PEGA AQUÍ LAS CREDENCIALES DE TU PROYECTO)
+    // =========================================================================
+    // Instrucciones para usar en tu propio proyecto de Firebase:
+    // 1. Ve a https://console.firebase.google.com/ y crea o abre tu proyecto.
+    // 2. Activa "Firestore Database" (en modo de prueba o con reglas autenticadas).
+    // 3. Activa "Authentication" -> Método de inicio de sesión -> "Anónimo".
+    // 4. En Configuración del proyecto -> Tus apps -> Web, copia tu objeto firebaseConfig
+    //    y reemplaza los valores "TU_..." de abajo.
+    // =========================================================================
+    const defaultFirebaseConfig = {
+      apiKey: "AIzaSyDRe7qLs411Rir6zooeRyV3HDdXvAnem-I",
+      authDomain: "loteria-navidena.firebaseapp.com",
+      projectId: "loteria-navidena",
+      storageBucket: "loteria-navidena.firebasestorage.app",
+      messagingSenderId: "817518174032",
+      appId: "1:817518174032:web:8d7ff2da6ddafd92d59655",
+      measurementId: "G-YEPMW45DQ3"
+    };
+
+
+    // Respaldo automático para que funcione de inmediato en la vista previa
+    const hasEnvConfig = typeof __firebase_config !== "undefined" && __firebase_config;
+    const firebaseConfig = hasEnvConfig ? JSON.parse(__firebase_config) : defaultFirebaseConfig;
+
+    // Verificar si el usuario dejó los placeholders fuera de la vista previa
+    const isPlaceholderConfig =
+      !hasEnvConfig &&
+      (!firebaseConfig.apiKey || firebaseConfig.apiKey.includes("TU_API_KEY"));
+
+    if (isPlaceholderConfig) {
+      document.getElementById("firebase-warning-banner").classList.remove("hidden");
+    }
+
+    // Inicializar Firebase
+    let app = null;
+    let auth = null;
+    let db = null;
+
+    if (!isPlaceholderConfig) {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    /**
+     * Función auxiliar para obtener la referencia a la colección de salas.
+     * - Si se ejecuta en la vista previa (__app_id definido), usa la ruta aislada:
+     *   artifacts/{__app_id}/public/data/loteria_navidena_salas
+     * - Si se ejecuta en tu propio proyecto de Firebase, usa la colección directa:
+     *   loteria_navidena_salas
+     */
+    function getRoomsCollectionRef() {
+      if (!db) return null;
+      if (typeof __app_id !== "undefined" && __app_id) {
+        return collection(db, "artifacts", __app_id, "public", "data", "loteria_navidena_salas");
+      }
+      return collection(db, "loteria_navidena_salas");
+    }
+
+    function getRoomDocRef(roomCode) {
+      const colRef = getRoomsCollectionRef();
+      return colRef ? doc(colRef, roomCode) : null;
+    }
+
+    // =========================================================================
+    // 🎄 MAZO DE 36 CARTAS NAVIDEÑAS TRADICIONALES / MEXICANAS
+    // =========================================================================
+    const DECK_CARDS = [
+      { id: 1, name: "El Árbol de Navidad", emoji: "🎄", bg: "#14532d", rhyme: "¡Brilla con esferas y luces de color, el árbol más lindo de todo el salón!" },
+      { id: 2, name: "Santa Claus", emoji: "🎅", bg: "#991b1b", rhyme: "¡Jo, jo, jo, ya llegó el gordito bonachón trayendo regalos en su gran bolsón!" },
+      { id: 3, name: "La Piñata", emoji: "🪅", bg: "#7e22ce", rhyme: "¡Dale, dale, dale, no pierdas el tino, que vienen los dulces en este camino!" },
+      { id: 4, name: "El Reno", emoji: "🦌", bg: "#78350f", rhyme: "¡Con nariz muy roja y ganas de volar, guía el trineo por todo el lugar!" },
+      { id: 5, name: "El Muñeco de Nieve", emoji: "⛄", bg: "#0369a1", rhyme: "¡Con nariz de zanahoria y sombrero elegante, si sale el solecito se derrite al instante!" },
+      { id: 6, name: "La Estrella de Belén", emoji: "⭐", bg: "#a16207", rhyme: "¡Brilla en lo más alto del cielo invernal, guiando los pasos en la noche especial!" },
+      { id: 7, name: "Los Regalos", emoji: "🎁", bg: "#be123c", rhyme: "¡Con moño brillante y papel de color, ábrelos pronto con mucha emoción!" },
+      { id: 8, name: "La Nochebuena", emoji: "🌺", bg: "#b91c1c", rhyme: "¡Flor mexicana de rojo esplendor, adorna las casas con puro amor!" },
+      { id: 9, name: "Las Campanas", emoji: "🔔", bg: "#b45309", rhyme: "¡Campana sobre campana, y sobre campana una, que suenen alegres bajo la luna!" },
+      { id: 10, name: "El Trineo", emoji: "🛷", bg: "#9a3412", rhyme: "¡Volando en la nieve a toda velocidad, reparte alegría por toda la ciudad!" },
+      { id: 11, name: "El Bastón de Caramelo", emoji: "🍬", bg: "#be185d", rhyme: "¡Dulce rayado de menta y sabor, el favorito de chico y mayor!" },
+      { id: 12, name: "La Corona Navideña", emoji: "🌿", bg: "#166534", rhyme: "¡Colgada en la puerta da la bienvenida a toda la gente buena y querida!" },
+      { id: 13, name: "Los Reyes Magos", emoji: "👑", bg: "#6d28d9", rhyme: "¡Melchor, Gaspar y Baltasar, ya vienen en camino sin descansar!" },
+      { id: 14, name: "El Ángel", emoji: "👼", bg: "#1d4ed8", rhyme: "¡Cantando alabanzas desde el cielo azul, trayendo la paz con su dulce luz!" },
+      { id: 15, name: "La Vela Navideña", emoji: "🕯️", bg: "#c2410c", rhyme: "¡Su llama ilumina la cena de hoy, llenando la casa de paz y calor!" },
+      { id: 16, name: "El Ponche Caliente", emoji: "☕", bg: "#92400e", rhyme: "¡Con caña, tejocote, guayaba y piloncillo, quita el frío hasta al más friolento chiquillo!" },
+      { id: 17, name: "Los Buñuelos", emoji: "🍩", bg: "#b45309", rhyme: "¡Crujientes, dorados con miel y canela, como los hacía mi linda abuela!" },
+      { id: 18, name: "La Bota Navideña", emoji: "🧦", bg: "#dc2626", rhyme: "¡Cuélgala cerca de la chimenea, para que de dulces repleta se vea!" },
+      { id: 19, name: "El Duende", emoji: "🧝", bg: "#15803d", rhyme: "¡Trabaja sin pausa en el gran taller, armando juguetes al amanecer!" },
+      { id: 20, name: "La Esfera", emoji: "🔮", bg: "#4338ca", rhyme: "¡Redonda y brillante refleja tu cara, cuídala mucho que luego se quiebra!" },
+      { id: 21, name: "El Cascanueces", emoji: "💂", bg: "#991b1b", rhyme: "¡Soldadito firme de gran corazón, cuida los sueños en esta ocasión!" },
+      { id: 22, name: "La Galleta de Jengibre", emoji: "🍪", bg: "#78350f", rhyme: "¡Corre, corre, que te alcanzo, con chispas de azúcar y rico sabor!" },
+      { id: 23, name: "El Copo de Nieve", emoji: "❄️", bg: "#0284c7", rhyme: "¡Cae suavecito desde el cielo gris, ninguno es igual en todo el país!" },
+      { id: 24, name: "Las Luces Navideñas", emoji: "✨", bg: "#ca8a04", rhyme: "¡Si se funde un foquito ya no prende igual, desenreda la serie para Navidad!" },
+      { id: 25, name: "La Bufanda", emoji: "🧣", bg: "#b91c1c", rhyme: "¡Abrígate bien que ya sopla el norte, ponte la bufanda con mucho porte!" },
+      { id: 26, name: "El Chocolate Caliente", emoji: "🍫", bg: "#5c2d16", rhyme: "¡Espumoso y rico con malvaviscos, pa' disfrutar juntos en estos días frescos!" },
+      { id: 27, name: "El Pavo", emoji: "🦃", bg: "#9a3412", rhyme: "¡Relleno y horneado en el centro está, y el recalentado mañana sabrá mejor ya!" },
+      { id: 28, name: "Los Fuegos Artificiales", emoji: "🎆", bg: "#3730a3", rhyme: "¡Estallan mil luces en la oscuridad, celebrando juntos la felicidad!" },
+      { id: 29, name: "La Carta a Santa", emoji: "✉️", bg: "#be123c", rhyme: "¡Pórtate bien y escríbela ya, que en el Polo Norte la van a leer!" },
+      { id: 30, name: "El Oso Polar", emoji: "🐻‍❄️", bg: "#0f766e", rhyme: "¡Blanco y peludo disfruta el helado, en el Polo Norte vive encantado!" },
+      { id: 31, name: "El Pingüino", emoji: "🐧", bg: "#1e3a8a", rhyme: "¡Vestido de frac camina contento, bailando en el hielo con mucho talento!" },
+      { id: 32, name: "El Tamborilero", emoji: "🥁", bg: "#b91c1c", rhyme: "¡Ropopompom suena el tambor, tocando canciones con todo el amor!" },
+      { id: 33, name: "El Nacimiento", emoji: "🛖", bg: "#713f12", rhyme: "¡Con musgo, pastores y el niño Jesús, el bello pesebre nos llena de luz!" },
+      { id: 34, name: "El Muérdago", emoji: "🍃", bg: "#166534", rhyme: "¡Si pasas debajo ya sabes qué toca, un beso o abrazo que el alma provoca!" },
+      { id: 35, name: "Los Guantes", emoji: "🧤", bg: "#0e7490", rhyme: "¡Para hacer bolitas de nieve sin frío, mantén tus manitas bien calentitas!" },
+      { id: 36, name: "La Noche de Paz", emoji: "🌙", bg: "#1e1b4b", rhyme: "¡Noche de paz, noche de amor, todo duerme en derredor!" }
+    ];
+
+    const CARD_MAP = Object.fromEntries(DECK_CARDS.map(c => [c.id, c]));
+
+    // =========================================================================
+    // 🎴 10 TABLAS PREDEFINIDAS DE 4x4 (16 CARTAS ÚNICAS CADA UNA)
+    // =========================================================================
+    const PREDEFINED_BOARDS = [
+      { id: 1, name: "Tabla 1: Nochebuena", cards: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] },
+      { id: 2, name: "Tabla 2: Posada", cards: [17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32] },
+      { id: 3, name: "Tabla 3: Polo Norte", cards: [2, 4, 5, 10, 19, 22, 23, 25, 29, 30, 31, 35, 1, 7, 18, 26] },
+      { id: 4, name: "Tabla 4: Tradición", cards: [3, 6, 8, 9, 13, 14, 15, 16, 17, 27, 32, 33, 36, 12, 24, 28] },
+      { id: 5, name: "Tabla 5: Dulce Navidad", cards: [1, 3, 7, 11, 16, 17, 22, 26, 27, 18, 20, 24, 2, 6, 9, 12] },
+      { id: 6, name: "Tabla 6: Estrella Fugaz", cards: [6, 14, 23, 24, 28, 36, 15, 9, 13, 33, 34, 20, 1, 5, 10, 21] },
+      { id: 7, name: "Tabla 7: Invierno Feliz", cards: [5, 23, 25, 30, 31, 35, 26, 16, 4, 10, 19, 21, 11, 18, 29, 34] },
+      { id: 8, name: "Tabla 8: Fiesta Mayor", cards: [3, 7, 8, 12, 17, 20, 27, 28, 32, 2, 11, 15, 22, 24, 33, 36] },
+      { id: 9, name: "Tabla 9: Reyes y Magia", cards: [13, 6, 14, 33, 32, 15, 8, 9, 1, 7, 21, 29, 12, 19, 34, 36] },
+      { id: 10, name: "Tabla 10: Gran Cena", cards: [16, 17, 26, 27, 11, 22, 3, 8, 1, 2, 4, 18, 25, 28, 30, 35] }
+    ];
+
+    const VICTORY_LABELS = {
+      linea: "Línea (H, V o D)",
+      llena: "Tabla Llena (16)",
+      esquinas: "4 Esquinas"
+    };
+
+    // =========================================================================
+    // 📦 ESTADO LOCAL DE LA APLICACIÓN
+    // =========================================================================
+    const state = {
+      user: null,
+      role: null, // 'moderator' | 'player'
+      roomCode: null,
+      playerName: "",
+      selectedBoardId: null,
+      selectedToken: "🫘",
+      roomData: null,
+      unsubscribeRoom: null,
+      voiceEnabled: true,
+      autoDrawTimer: null,
+      autoDrawCountdown: 6,
+      lastDrawnIdSeen: null,
+      lastWinnerTimestampSeen: null,
+      lastFalseAlarmTimestampSeen: null
+    };
+
+    // =========================================================================
+    // 🛠️ UTILIDADES GENERALES
+    // =========================================================================
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      const colors = {
+        info: "bg-emerald-900/95 border-amber-300/50 text-white",
+        success: "bg-emerald-700/95 border-emerald-300 text-white",
+        error: "bg-red-800/95 border-red-300 text-white",
+        warning: "bg-amber-600/95 border-amber-200 text-white"
+      };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-bold transition-all duration-300 transform translate-x-4 opacity-0 ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+
+      requestAnimationFrame(() => {
+        el.classList.remove("translate-x-4", "opacity-0");
+      });
+
+      setTimeout(() => {
+        el.classList.add("opacity-0", "translate-x-4");
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function copyTextToClipboard(text) {
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        showToast(`¡Código ${text} copiado al portapapeles!`, "success");
+      } catch (err) {
+        showToast("No se pudo copiar automáticamente. Código: " + text, "warning");
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function generateRoomCode() {
+      // Caracteres legibles (sin O, 0, I, 1 para evitar confusiones)
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 5; i++) {
+        code += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return code;
+    }
+
+    function shuffleArray(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function switchView(viewId) {
+      const views = ["view-lobby", "view-moderator", "view-board-select", "view-player-game"];
+      views.forEach(id => {
+        const el = document.getElementById(id);
+        if (id === viewId) {
+          el.classList.remove("hidden");
+          el.classList.add("flex");
+        } else {
+          el.classList.add("hidden");
+          el.classList.remove("flex");
+        }
+      });
+
+      const headerInfo = document.getElementById("header-room-info");
+      if (viewId === "view-lobby") {
+        headerInfo.classList.add("hidden");
+        headerInfo.classList.remove("flex");
+      } else {
+        headerInfo.classList.remove("hidden");
+        headerInfo.classList.add("flex");
+        document.getElementById("header-room-code").textContent = state.roomCode || "-----";
+      }
+    }
+
+    // Modal de confirmación reutilizable (reemplaza confirm())
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById("confirm-title").textContent = title;
+      document.getElementById("confirm-message").textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById("modal-confirm").classList.remove("hidden");
+    }
+    document.getElementById("btn-confirm-cancel").addEventListener("click", () => {
+      document.getElementById("modal-confirm").classList.add("hidden");
+      confirmCallback = null;
+    });
+    document.getElementById("btn-confirm-ok").addEventListener("click", () => {
+      document.getElementById("modal-confirm").classList.add("hidden");
+      if (confirmCallback) confirmCallback();
+      confirmCallback = null;
+    });
+
+    // =========================================================================
+    // 🗣️ VOZ DEL GRITÓN (Web Speech API)
+    // =========================================================================
+    function speakCard(card) {
+      if (!state.voiceEnabled || !("speechSynthesis" in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(`${card.name}. ${card.rhyme}`);
+        utterance.lang = "es-MX";
+        utterance.rate = 1.02;
+        utterance.pitch = 1.05;
+        window.speechSynthesis.speak(utterance);
+      } catch (e) {
+        console.warn("SpeechSynthesis no disponible:", e);
+      }
+    }
+
+    // =========================================================================
+    // 🔐 AUTENTICACIÓN ANÓNIMA DE FIREBASE
+    // =========================================================================
+    async function ensureAuthenticated() {
+      if (isPlaceholderConfig) {
+        showToast("Configura tus credenciales de Firebase en el código HTML para jugar.", "error");
+        return null;
+      }
+      if (state.user) return state.user;
+
+      try {
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          state.user = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          state.user = cred.user;
+        }
+        return state.user;
+      } catch (err) {
+        console.error("Error de autenticación:", err);
+        showToast("Error al conectar con Firebase Auth. Revisa tu configuración.", "error");
+        return null;
+      }
+    }
+
+    if (auth) {
+      onAuthStateChanged(auth, (user) => {
+        if (user) state.user = user;
+      });
+      // Iniciar sesión en segundo plano al cargar
+      ensureAuthenticated();
+    }
+
+    // =========================================================================
+    // 🏠 CREAR SALA (MODERADOR) Y UNIRSE A SALA (JUGADOR)
+    // =========================================================================
+    document.getElementById("btn-create-room").addEventListener("click", async () => {
+      const user = await ensureAuthenticated();
+      if (!user) return;
+
+      const btn = document.getElementById("btn-create-room");
+      btn.disabled = true;
+      btn.innerHTML = "<span>⏳ Creando sala...</span>";
+
+      try {
+        const roomCode = generateRoomCode();
+        const victoryMode = document.getElementById("select-victory-mode").value;
+        const shuffledDeck = shuffleArray(DECK_CARDS.map(c => c.id));
+
+        const roomRef = getRoomDocRef(roomCode);
+        await setDoc(roomRef, {
+          code: roomCode,
+          hostId: user.uid,
+          victoryMode,
+          deck: shuffledDeck,
+          drawnCards: [],
+          status: "waiting",
+          boards: {},
+          players: {},
+          activeClaim: null,
+          lastFalseAlarm: null,
+          winner: null,
+          roundNumber: 1,
+          createdAt: Date.now()
+        });
+
+        state.role = "moderator";
+        state.roomCode = roomCode;
+        state.lastDrawnIdSeen = null;
+        state.lastWinnerTimestampSeen = null;
+
+        document.getElementById("mod-room-code").textContent = roomCode;
+        document.getElementById("mod-victory-mode").value = victoryMode;
+
+        subscribeToRoom(roomCode);
+        switchView("view-moderator");
+        showToast(`¡Sala ${roomCode} creada! Compártela con tus jugadores.`, "success");
+      } catch (err) {
+        console.error("Error creando sala:", err);
+        showToast("No se pudo crear la sala. Verifica las reglas de Firestore.", "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = "<span>✨ Crear Nueva Sala</span>";
+      }
+    });
+
+    document.getElementById("btn-join-room").addEventListener("click", async () => {
+      const user = await ensureAuthenticated();
+      if (!user) return;
+
+      const nameInput = document.getElementById("input-player-name").value.trim();
+      const codeInput = document.getElementById("input-room-code").value.trim().toUpperCase();
+
+      if (!nameInput) {
+        showToast("Por favor escribe tu nombre para entrar.", "warning");
+        return;
+      }
+      if (codeInput.length < 4) {
+        showToast("Ingresa un código de sala válido.", "warning");
+        return;
+      }
+
+      const btn = document.getElementById("btn-join-room");
+      btn.disabled = true;
+      btn.innerHTML = "<span>⏳ Buscando sala...</span>";
+
+      try {
+        const roomRef = getRoomDocRef(codeInput);
+        const snap = await getDoc(roomRef);
+
+        if (!snap.exists()) {
+          showToast(`La sala "${codeInput}" no existe. Revisa el código.`, "error");
+          return;
+        }
+
+        const data = snap.data();
+        const existingPlayer = data.players && data.players[user.uid];
+
+        // Registrar jugador en la sala si no existe o actualizar su nombre
+        await updateDoc(roomRef, {
+          [`players.${user.uid}`]: {
+            name: nameInput,
+            boardId: existingPlayer ? existingPlayer.boardId : null,
+            marked: existingPlayer ? (existingPlayer.marked || []) : [],
+            joinedAt: existingPlayer ? existingPlayer.joinedAt : Date.now()
+          }
+        });
+
+        state.role = "player";
+        state.roomCode = codeInput;
+        state.playerName = nameInput;
+        state.selectedBoardId = existingPlayer ? existingPlayer.boardId : null;
+        state.lastDrawnIdSeen = null;
+        state.lastWinnerTimestampSeen = data.winner ? data.winner.timestamp : null;
+        state.lastFalseAlarmTimestampSeen = data.lastFalseAlarm ? data.lastFalseAlarm.timestamp : null;
+
+        document.getElementById("select-player-name").textContent = nameInput;
+        subscribeToRoom(codeInput);
+
+        if (state.selectedBoardId) {
+          switchView("view-player-game");
+        } else {
+          switchView("view-board-select");
+        }
+        showToast(`¡Bienvenido a la sala ${codeInput}, ${nameInput}!`, "success");
+      } catch (err) {
+        console.error("Error uniéndose a sala:", err);
+        showToast("Error al unirse a la sala. Intenta de nuevo.", "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = "<span>🎄 Entrar a la Sala</span>";
+      }
+    });
+
+    // =========================================================================
+    // 📡 SUSCRIPCIÓN EN TIEMPO REAL A FIRESTORE (onSnapshot)
+    // =========================================================================
+    function subscribeToRoom(roomCode) {
+      if (state.unsubscribeRoom) {
+        state.unsubscribeRoom();
+        state.unsubscribeRoom = null;
+      }
+
+      const roomRef = getRoomDocRef(roomCode);
+      state.unsubscribeRoom = onSnapshot(
+        roomRef,
+        (snap) => {
+          if (!snap.exists()) {
+            showToast("La sala ya no existe.", "error");
+            leaveRoom();
+            return;
+          }
+
+          const data = snap.data();
+          state.roomData = data;
+
+          // Detectar ganador nuevo para TODOS
+          if (data.winner && data.winner.timestamp !== state.lastWinnerTimestampSeen) {
+            state.lastWinnerTimestampSeen = data.winner.timestamp;
+            stopAutoDraw();
+            showWinnerCelebration(data.winner);
+          }
+
+          if (state.role === "moderator") {
+            renderModeratorView(data);
+          } else if (state.role === "player") {
+            // Sincronizar boardId del jugador desde Firestore
+            const me = data.players && data.players[state.user.uid];
+            if (me) {
+              state.selectedBoardId = me.boardId || null;
+            }
+
+            // Avisar si el moderador rechazó su grito de Lotería
+            if (
+              data.lastFalseAlarm &&
+              data.lastFalseAlarm.playerId === state.user.uid &&
+              data.lastFalseAlarm.timestamp !== state.lastFalseAlarmTimestampSeen
+            ) {
+              state.lastFalseAlarmTimestampSeen = data.lastFalseAlarm.timestamp;
+              showToast("¡Falsa alarma! El moderador indicó que aún faltan cartas. ¡Sigue jugando!", "warning");
+            }
+
+            renderBoardSelectionGallery(data);
+            if (state.selectedBoardId) {
+              renderPlayerGameView(data);
+            }
+          }
+        },
+        (error) => {
+          console.error("Error en sincronización en tiempo real:", error);
+          showToast("Se perdió la conexión con la sala.", "error");
+        }
+      );
+    }
+
+    // =========================================================================
+    // 🎙️ RENDERIZADO Y CONTROLES DEL MODERADOR
+    // =========================================================================
+    function renderModeratorView(data) {
+      const drawn = data.drawnCards || [];
+      const total = (data.deck || []).length || 36;
+
+      document.getElementById("mod-deck-counter").textContent = `${drawn.length} / ${total}`;
+      document.getElementById("mod-history-badge").textContent = `${drawn.length} salidas`;
+      document.getElementById("mod-victory-mode").value = data.victoryMode || "linea";
+
+      // Carta actual
+      const cardSlot = document.getElementById("mod-current-card-slot");
+      if (drawn.length > 0) {
+        const currentId = drawn[drawn.length - 1];
+        const card = CARD_MAP[currentId];
+        if (currentId !== state.lastDrawnIdSeen) {
+          state.lastDrawnIdSeen = currentId;
+          cardSlot.classList.remove("animate-card-in");
+          void cardSlot.offsetWidth; // Reiniciar animación
+          cardSlot.classList.add("animate-card-in");
+          speakCard(card);
+        }
+        cardSlot.style.background = `linear-gradient(160deg, ${card.bg} 0%, #071b12 100%)`;
+        cardSlot.innerHTML = `
+          <div class="w-full flex items-center justify-between text-xs font-extrabold text-amber-200/90">
+            <span class="bg-black/30 px-2.5 py-0.5 rounded-full">#${card.id}</span>
+            <span>LOTERÍA</span>
+          </div>
+          <div class="text-8xl my-2 drop-shadow-lg select-none">${card.emoji}</div>
+          <div>
+            <p class="font-festive text-3xl text-amber-300 font-bold leading-tight">${card.name}</p>
+            <p class="text-xs text-white/90 mt-1.5 italic leading-snug">"${card.rhyme}"</p>
+          </div>
+        `;
+      } else {
+        state.lastDrawnIdSeen = null;
+        cardSlot.style.background = "";
+        cardSlot.innerHTML = `
+          <div class="text-xs uppercase tracking-widest text-amber-200/70 font-bold">Mazo Listo</div>
+          <div class="text-7xl">🎄</div>
+          <div>
+            <p class="font-festive text-3xl text-amber-300 font-bold">¡Listos para jugar!</p>
+            <p class="text-xs text-emerald-200/80 mt-1">Presiona "Sacar Carta" para comenzar</p>
+          </div>
+        `;
+      }
+
+      // Deshabilitar botón si ya salieron las 36 cartas
+      const drawBtn = document.getElementById("btn-draw-card");
+      if (drawn.length >= total) {
+        drawBtn.disabled = true;
+        drawBtn.innerHTML = "<span>✅ Se terminaron las 36 cartas</span>";
+        stopAutoDraw();
+      } else {
+        drawBtn.disabled = false;
+        drawBtn.innerHTML = "<span>🎴 ¡Sacar Carta!</span>";
+      }
+
+      // Renderizar lista de jugadores en tiempo real
+      const playersObj = data.players || {};
+      const playerEntries = Object.entries(playersObj);
+      document.getElementById("mod-players-count").textContent = playerEntries.length;
+
+      const playersListEl = document.getElementById("mod-players-list");
+      if (playerEntries.length === 0) {
+        playersListEl.innerHTML = `
+          <div class="col-span-full text-center py-6 text-emerald-200/60 text-sm">
+            Esperando a que se unan jugadores con el código <strong class="text-amber-300">${data.code}</strong>...
+          </div>
+        `;
+      } else {
+        playersListEl.innerHTML = playerEntries
+          .sort((a, b) => (a[1].joinedAt || 0) - (b[1].joinedAt || 0))
+          .map(([uid, p]) => {
+            const markedCount = (p.marked || []).length;
+            const boardText = p.boardId ? `Tabla #${p.boardId}` : "Eligiendo tabla...";
+            const boardClass = p.boardId
+              ? "bg-amber-400/20 text-amber-200 border-amber-300/30"
+              : "bg-white/10 text-emerald-200/70 border-white/10";
+            return `
+              <div class="glass-panel rounded-2xl p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="font-bold text-sm text-white truncate">🎅 ${escapeHtml(p.name)}</p>
+                  <span class="inline-block mt-1 text-[11px] font-bold px-2 py-0.5 rounded-lg border ${boardClass}">
+                    ${boardText}
+                  </span>
+                </div>
+                <div class="text-right shrink-0">
+                  <span class="text-xs font-extrabold text-emerald-300 block">${markedCount}/16</span>
+                  <span class="text-[10px] text-emerald-200/60">marcadas</span>
+                </div>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Renderizar historial de cartas (más reciente primero)
+      const historyGrid = document.getElementById("mod-history-grid");
+      if (drawn.length === 0) {
+        historyGrid.innerHTML = `
+          <div class="col-span-full text-center py-6 text-emerald-200/60 text-sm">
+            Aún no ha salido ninguna carta.
+          </div>
+        `;
+      } else {
+        historyGrid.innerHTML = [...drawn]
+          .reverse()
+          .map((id, idx) => {
+            const c = CARD_MAP[id];
+            const isLatest = idx === 0;
+            return `
+              <div class="rounded-xl p-2 text-center border ${isLatest ? "border-amber-300 bg-amber-400/20 ring-2 ring-amber-300/50" : "border-white/10 bg-emerald-950/70"}">
+                <div class="text-2xl leading-none mb-1">${c.emoji}</div>
+                <p class="text-[10px] font-bold text-white truncate" title="${c.name}">${c.id}. ${c.name}</p>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Modal de verificación de ¡Lotería! si hay una alerta activa
+      const verifyModal = document.getElementById("modal-verify-claim");
+      if (data.activeClaim) {
+        stopAutoDraw();
+        renderVerificationModal(data.activeClaim, data);
+        verifyModal.classList.remove("hidden");
+      } else {
+        verifyModal.classList.add("hidden");
+      }
+    }
+
+    // Acción: Sacar la siguiente carta del mazo
+    async function drawNextCard() {
+      if (!state.user || !state.roomData) return;
+      const data = state.roomData;
+      const drawn = data.drawnCards || [];
+      const deck = data.deck || [];
+
+      if (drawn.length >= deck.length) {
+        showToast("Ya salieron todas las cartas del mazo.", "info");
+        stopAutoDraw();
+        return;
+      }
+
+      const nextCardId = deck[drawn.length];
+      try {
+        await updateDoc(getRoomDocRef(state.roomCode), {
+          drawnCards: [...drawn, nextCardId],
+          status: "playing"
+        });
+      } catch (err) {
+        console.error("Error sacando carta:", err);
+        showToast("Error al sacar carta.", "error");
+      }
+    }
+
+    document.getElementById("btn-draw-card").addEventListener("click", drawNextCard);
+
+    // Cambiar modo de victoria en vivo
+    document.getElementById("mod-victory-mode").addEventListener("change", async (e) => {
+      if (!state.user || !state.roomCode) return;
+      try {
+        await updateDoc(getRoomDocRef(state.roomCode), {
+          victoryMode: e.target.value
+        });
+        showToast(`Modo cambiado a: ${VICTORY_LABELS[e.target.value]}`, "info");
+      } catch (err) {
+        showToast("No se pudo cambiar el modo.", "error");
+      }
+    });
+
+    // Toggle Voz del Gritón
+    document.getElementById("btn-toggle-voice").addEventListener("click", () => {
+      state.voiceEnabled = !state.voiceEnabled;
+      document.getElementById("voice-icon").textContent = state.voiceEnabled ? "🔊" : "🔇";
+      document.getElementById("voice-status").textContent = state.voiceEnabled ? "ON" : "OFF";
+      if (!state.voiceEnabled && "speechSynthesis" in window) {
+        window.speechSynthesis.cancel();
+      }
+    });
+
+    // Modo Automático (cada 6 segundos)
+    function stopAutoDraw() {
+      if (state.autoDrawTimer) {
+        clearInterval(state.autoDrawTimer);
+        state.autoDrawTimer = null;
+      }
+      document.getElementById("btn-toggle-auto").textContent = "▶ Iniciar Auto";
+      document.getElementById("auto-draw-status").textContent = "Detenido";
+    }
+
+    document.getElementById("btn-toggle-auto").addEventListener("click", () => {
+      if (state.autoDrawTimer) {
+        stopAutoDraw();
+        return;
+      }
+      state.autoDrawCountdown = 6;
+      document.getElementById("btn-toggle-auto").textContent = "⏸ Pausar Auto";
+      document.getElementById("auto-draw-status").textContent = `Siguiente carta en ${state.autoDrawCountdown}s...`;
+
+      state.autoDrawTimer = setInterval(() => {
+        state.autoDrawCountdown -= 1;
+        if (state.autoDrawCountdown <= 0) {
+          drawNextCard();
+          state.autoDrawCountdown = 6;
+        }
+        document.getElementById("auto-draw-status").textContent = `Siguiente carta en ${state.autoDrawCountdown}s...`;
+      }, 1000);
+    });
+
+    // Botón Nueva Partida / Reiniciar Mazo
+    document.getElementById("btn-reset-game").addEventListener("click", () => {
+      openConfirmModal(
+        "¿Iniciar Nueva Partida?",
+        "Se barajará un nuevo mazo de 36 cartas y se limpiarán las fichas marcadas de todos los jugadores manteniendo la sala activa.",
+        async () => {
+          stopAutoDraw();
+          if (!state.user || !state.roomData) return;
+          const players = state.roomData.players || {};
+          const resetPlayers = {};
+          Object.entries(players).forEach(([uid, p]) => {
+            resetPlayers[uid] = { ...p, marked: [] };
+          });
+
+          try {
+            await updateDoc(getRoomDocRef(state.roomCode), {
+              deck: shuffleArray(DECK_CARDS.map(c => c.id)),
+              drawnCards: [],
+              status: "waiting",
+              players: resetPlayers,
+              activeClaim: null,
+              winner: null,
+              roundNumber: (state.roomData.roundNumber || 1) + 1
+            });
+            showToast("¡Nuevo mazo barajado! Listos para otra ronda.", "success");
+          } catch (err) {
+            showToast("Error al reiniciar la partida.", "error");
+          }
+        }
+      );
+    });
+
+    // =========================================================================
+    // 🎴 SELECCIÓN EXCLUSIVA DE TABLAS CON TRANSACCIÓN ATÓMICA
+    // =========================================================================
+    function renderBoardSelectionGallery(data) {
+      document.getElementById("select-victory-mode-label").textContent =
+        VICTORY_LABELS[data.victoryMode] || "Línea";
+
+      const boardsState = data.boards || {};
+      const gallery = document.getElementById("boards-gallery-grid");
+
+      gallery.innerHTML = PREDEFINED_BOARDS.map((board) => {
+        const owner = boardsState[String(board.id)];
+        const isMine = owner && owner.playerId === state.user.uid;
+        const isTakenByOther = owner && !isMine;
+
+        const miniGrid = board.cards
+          .map(cardId => {
+            const c = CARD_MAP[cardId];
+            return `<div class="aspect-square rounded-md bg-emerald-950/80 flex items-center justify-center text-base sm:text-lg border border-white/5">${c.emoji}</div>`;
+          })
+          .join("");
+
+        return `
+          <div class="glass-card rounded-2xl p-3.5 flex flex-col justify-between relative overflow-hidden border ${isMine ? "border-amber-400 ring-2 ring-amber-400/50" : isTakenByOther ? "border-red-400/40 opacity-75" : "border-white/15 hover:border-amber-300/60"} transition">
+            <div>
+              <div class="flex items-center justify-between gap-2 mb-2.5">
+                <h4 class="font-extrabold text-sm text-amber-200 truncate">${board.name}</h4>
+              </div>
+
+              <!-- Miniatura 4x4 de la tabla -->
+              <div class="grid grid-cols-4 gap-1 mb-3 ${isTakenByOther ? "grayscale opacity-60" : ""}">
+                ${miniGrid}
+              </div>
+            </div>
+
+            ${isTakenByOther
+            ? `<div class="w-full py-2 px-3 rounded-xl bg-red-900/80 border border-red-400/40 text-red-100 text-xs font-extrabold text-center truncate">
+                     🔒 Ocupada por ${escapeHtml(owner.playerName)}
+                   </div>`
+            : `<button data-select-board="${board.id}" class="${isMine ? "btn-green" : "btn-gold"} w-full py-2.5 px-3 rounded-xl font-extrabold text-xs sm:text-sm">
+                     ${isMine ? "✅ Tu Tabla Actual (Entrar)" : "✨ Elegir esta Tabla"}
+                   </button>`
+          }
+          </div>
+        `;
+      }).join("");
+
+      // Agregar eventos a los botones disponibles
+      gallery.querySelectorAll("[data-select-board]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const boardId = Number(btn.getAttribute("data-select-board"));
+          selectBoardAtomically(boardId);
+        });
+      });
+    }
+
+    async function selectBoardAtomically(boardId) {
+      if (!state.user || !state.roomCode) return;
+      const roomRef = getRoomDocRef(state.roomCode);
+
+      try {
+        await runTransaction(db, async (transaction) => {
+          const snap = await transaction.get(roomRef);
+          if (!snap.exists()) throw new Error("La sala no existe.");
+
+          const data = snap.data();
+          const boards = { ...(data.boards || {}) };
+          const players = { ...(data.players || {}) };
+          const currentOwner = boards[String(boardId)];
+
+          // Verificar si alguien más ya la tomó en este milisegundo
+          if (currentOwner && currentOwner.playerId !== state.user.uid) {
+            throw new Error(`¡Ups! Esa tabla acaba de ser ocupada por ${currentOwner.playerName}.`);
+          }
+
+          // Liberar tabla anterior si el jugador ya tenía otra
+          Object.keys(boards).forEach((key) => {
+            if (boards[key] && boards[key].playerId === state.user.uid && Number(key) !== boardId) {
+              delete boards[key];
+            }
+          });
+
+          // Asignar la nueva tabla de forma exclusiva
+          boards[String(boardId)] = {
+            playerId: state.user.uid,
+            playerName: state.playerName
+          };
+
+          const existingPlayer = players[state.user.uid] || {
+            name: state.playerName,
+            joinedAt: Date.now()
+          };
+
+          players[state.user.uid] = {
+            ...existingPlayer,
+            name: state.playerName,
+            boardId: boardId,
+            marked: existingPlayer.boardId === boardId ? (existingPlayer.marked || []) : []
+          };
+
+          transaction.update(roomRef, { boards, players });
+        });
+
+        state.selectedBoardId = boardId;
+        switchView("view-player-game");
+        renderPlayerGameView(state.roomData);
+        showToast(`¡Tabla #${boardId} reservada exclusivamente para ti!`, "success");
+      } catch (err) {
+        showToast(err.message || "No se pudo seleccionar la tabla.", "error");
+      }
+    }
+
+    // =========================================================================
+    // 🎮 VISTA DE JUEGO DEL JUGADOR
+    // =========================================================================
+    function renderPlayerGameView(data) {
+      if (!data || !state.selectedBoardId) return;
+
+      const board = PREDEFINED_BOARDS.find(b => b.id === state.selectedBoardId);
+      if (!board) return;
+
+      const drawn = data.drawnCards || [];
+      const total = (data.deck || []).length || 36;
+      const me = (data.players && data.players[state.user.uid]) || { marked: [] };
+      const markedIndices = new Set(me.marked || []);
+
+      // Encabezado de carta actual
+      document.getElementById("player-deck-counter").textContent = `${drawn.length} / ${total}`;
+      document.getElementById("player-board-badge").textContent = board.name;
+      document.getElementById("player-victory-badge").textContent = `Meta: ${VICTORY_LABELS[data.victoryMode] || "Línea"}`;
+
+      // Mostrar botón "Cambiar Tabla" solo si la partida aún no empieza (0 cartas salidas)
+      const changeBtn = document.getElementById("btn-change-board");
+      if (drawn.length === 0) {
+        changeBtn.classList.remove("hidden");
+      } else {
+        changeBtn.classList.add("hidden");
+      }
+
+      const cardBox = document.getElementById("player-current-card-box");
+      const cardNameEl = document.getElementById("player-current-card-name");
+      const cardRhymeEl = document.getElementById("player-current-card-rhyme");
+
+      if (drawn.length > 0) {
+        const currentId = drawn[drawn.length - 1];
+        const card = CARD_MAP[currentId];
+        if (currentId !== state.lastDrawnIdSeen) {
+          state.lastDrawnIdSeen = currentId;
+          cardBox.classList.remove("animate-card-in");
+          void cardBox.offsetWidth;
+          cardBox.classList.add("animate-card-in");
+        }
+        cardBox.style.background = `linear-gradient(150deg, ${card.bg}, #071b12)`;
+        cardBox.innerHTML = `<span class="text-4xl sm:text-5xl drop-shadow">${card.emoji}</span>`;
+        cardNameEl.textContent = `${card.id}. ${card.name}`;
+        cardRhymeEl.textContent = `"${card.rhyme}"`;
+      } else {
+        state.lastDrawnIdSeen = null;
+        cardBox.style.background = "";
+        cardBox.innerHTML = `<span class="text-3xl sm:text-4xl">🎄</span>`;
+        cardNameEl.textContent = "Esperando al moderador...";
+        cardRhymeEl.textContent = "Prepárate, pronto comenzará a cantar las cartas";
+      }
+
+      // Historial desplegable del jugador
+      const historyStrip = document.getElementById("player-history-strip");
+      if (drawn.length === 0) {
+        historyStrip.innerHTML = `<span class="text-xs text-emerald-200/60">Ninguna carta todavía</span>`;
+      } else {
+        historyStrip.innerHTML = [...drawn]
+          .reverse()
+          .map((id) => {
+            const c = CARD_MAP[id];
+            return `
+              <div class="shrink-0 w-16 rounded-xl bg-emerald-950/90 border border-white/10 p-1.5 text-center">
+                <div class="text-xl">${c.emoji}</div>
+                <p class="text-[9px] font-bold text-white truncate">${c.name}</p>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      // Renderizar tabla 4x4 del jugador
+      const gridEl = document.getElementById("player-board-grid");
+      gridEl.innerHTML = board.cards
+        .map((cardId, index) => {
+          const card = CARD_MAP[cardId];
+          const isMarked = markedIndices.has(index);
+          return `
+            <button
+              data-cell-index="${index}"
+              class="loteria-cell relative rounded-xl sm:rounded-2xl p-1.5 sm:p-2 flex flex-col items-center justify-between border-2 overflow-hidden shadow-md ${isMarked
+              ? "border-amber-300 ring-2 ring-amber-400/60"
+              : "border-white/20 hover:border-amber-200/70"
+            }"
+              style="background: linear-gradient(160deg, ${card.bg}dd 0%, #091e14 100%);"
+            >
+              <span class="self-start text-[9px] sm:text-[11px] font-extrabold text-white/75 bg-black/25 px-1.5 rounded">
+                ${card.id}
+              </span>
+              <span class="text-3xl sm:text-5xl leading-none drop-shadow select-none my-auto">
+                ${card.emoji}
+              </span>
+              <span class="w-full text-[9px] sm:text-xs font-bold text-white leading-tight text-center line-clamp-2 drop-shadow">
+                ${card.name}
+              </span>
+
+              ${isMarked
+              ? `<div class="animate-token absolute inset-0 bg-black/30 flex items-center justify-center pointer-events-none">
+                       <span class="text-4xl sm:text-6xl drop-shadow-[0_4px_10px_rgba(0,0,0,0.75)]">${state.selectedToken}</span>
+                     </div>`
+              : ""
+            }
+            </button>
+          `;
+        })
+        .join("");
+
+      gridEl.querySelectorAll("[data-cell-index]").forEach((cellBtn) => {
+        cellBtn.addEventListener("click", () => {
+          const idx = Number(cellBtn.getAttribute("data-cell-index"));
+          toggleCellMark(idx);
+        });
+      });
+    }
+
+    // Marcar / desmarcar casilla manualmente y sincronizar en Firestore
+    async function toggleCellMark(cellIndex) {
+      if (!state.user || !state.roomData) return;
+      const me = (state.roomData.players && state.roomData.players[state.user.uid]) || { marked: [] };
+      const currentMarked = new Set(me.marked || []);
+
+      if (currentMarked.has(cellIndex)) {
+        currentMarked.delete(cellIndex);
+      } else {
+        currentMarked.add(cellIndex);
+      }
+
+      try {
+        await updateDoc(getRoomDocRef(state.roomCode), {
+          [`players.${state.user.uid}.marked`]: Array.from(currentMarked)
+        });
+      } catch (err) {
+        showToast("Error al guardar tu ficha.", "error");
+      }
+    }
+
+    // Selector de ficha navideña
+    document.querySelectorAll(".token-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        state.selectedToken = btn.getAttribute("data-token");
+        document.querySelectorAll(".token-btn").forEach((b) => {
+          b.classList.remove("bg-amber-400/30", "border", "border-amber-300");
+        });
+        btn.classList.add("bg-amber-400/30", "border", "border-amber-300");
+        if (state.roomData) renderPlayerGameView(state.roomData);
+      });
+    });
+
+    // Cambiar tabla antes de iniciar
+    document.getElementById("btn-change-board").addEventListener("click", () => {
+      switchView("view-board-select");
+    });
+
+    // Desplegable de últimas cartas en vista de jugador
+    document.getElementById("btn-toggle-player-history").addEventListener("click", () => {
+      document.getElementById("player-history-drawer").classList.toggle("hidden");
+    });
+    document.getElementById("btn-close-player-history").addEventListener("click", () => {
+      document.getElementById("player-history-drawer").classList.add("hidden");
+    });
+
+    // =========================================================================
+    // 🔔 GRITO DE "¡LOTERÍA!" Y VERIFICACIÓN DEL MODERADOR
+    // =========================================================================
+    document.getElementById("btn-call-loteria").addEventListener("click", async () => {
+      if (!state.user || !state.roomData || !state.selectedBoardId) return;
+
+      const drawn = state.roomData.drawnCards || [];
+      if (drawn.length === 0) {
+        showToast("Aún no ha salido ninguna carta.", "warning");
+        return;
+      }
+      if (state.roomData.activeClaim) {
+        showToast("El moderador ya está verificando un grito de Lotería.", "info");
+        return;
+      }
+
+      const me = (state.roomData.players && state.roomData.players[state.user.uid]) || { marked: [] };
+      try {
+        await updateDoc(getRoomDocRef(state.roomCode), {
+          activeClaim: {
+            playerId: state.user.uid,
+            playerName: state.playerName,
+            boardId: state.selectedBoardId,
+            marked: me.marked || [],
+            timestamp: Date.now()
+          }
+        });
+        showToast("🔔 ¡Gritaste LOTERÍA! El moderador está verificando tu tabla...", "success");
+      } catch (err) {
+        showToast("No se pudo enviar tu aviso de Lotería.", "error");
+      }
+    });
+
+    // Evaluador automático de condición de victoria (solo cartas realmente salidas)
+    function evaluateVictory(boardCards, drawnCardsSet, victoryMode) {
+      const hit = boardCards.map(cardId => drawnCardsSet.has(cardId));
+
+      if (victoryMode === "llena") {
+        return hit.every(Boolean);
+      }
+      if (victoryMode === "esquinas") {
+        return hit[0] && hit[3] && hit[12] && hit[15];
+      }
+      // Modo "linea": 4 horizontales, 4 verticales, 2 diagonales
+      const lines = [
+        [0, 1, 2, 3], [4, 5, 6, 7], [8, 9, 10, 11], [12, 13, 14, 15],
+        [0, 4, 8, 12], [1, 5, 9, 13], [2, 6, 10, 14], [3, 7, 11, 15],
+        [0, 5, 10, 15], [3, 6, 9, 12]
+      ];
+      return lines.some(line => line.every(idx => hit[idx]));
+    }
+
+    function renderVerificationModal(claim, data) {
+      const board = PREDEFINED_BOARDS.find(b => b.id === claim.boardId);
+      if (!board) return;
+
+      const drawnSet = new Set(data.drawnCards || []);
+      const markedSet = new Set(claim.marked || []);
+      const mode = data.victoryMode || "linea";
+
+      document.getElementById("verify-player-name").textContent = claim.playerName;
+      document.getElementById("verify-board-info").textContent = board.name;
+      document.getElementById("verify-mode-info").textContent = VICTORY_LABELS[mode];
+
+      const isValidWin = evaluateVictory(board.cards, drawnSet, mode);
+      const resultBox = document.getElementById("verify-auto-result");
+
+      if (isValidWin) {
+        resultBox.className = "rounded-2xl p-3.5 mb-4 text-sm font-bold flex items-center gap-3 bg-emerald-600/30 border border-emerald-400 text-emerald-100";
+        resultBox.innerHTML = `<span class="text-2xl">✅</span> <span>¡VICTORIA VÁLIDA! Cumple "${VICTORY_LABELS[mode]}" con cartas que ya salieron.</span>`;
+      } else {
+        resultBox.className = "rounded-2xl p-3.5 mb-4 text-sm font-bold flex items-center gap-3 bg-red-600/30 border border-red-400 text-red-100";
+        resultBox.innerHTML = `<span class="text-2xl">⚠️</span> <span>AÚN NO CUMPLE "${VICTORY_LABELS[mode]}" con las cartas salidas hasta ahora.</span>`;
+      }
+
+      const gridEl = document.getElementById("verify-board-grid");
+      gridEl.innerHTML = board.cards
+        .map((cardId, idx) => {
+          const card = CARD_MAP[cardId];
+          const hasBeenDrawn = drawnSet.has(cardId);
+          const isMarked = markedSet.has(idx);
+
+          let borderStyle = "border-white/15 bg-emerald-950/70 opacity-60";
+          let badge = "";
+
+          if (hasBeenDrawn && isMarked) {
+            borderStyle = "border-emerald-400 bg-emerald-600/35 ring-2 ring-emerald-400/50";
+            badge = `<span class="absolute top-1 right-1 text-xs">✅</span>`;
+          } else if (!hasBeenDrawn && isMarked) {
+            borderStyle = "border-red-500 bg-red-600/40 ring-2 ring-red-500/60";
+            badge = `<span class="absolute top-1 right-1 text-xs">❌</span>`;
+          } else if (hasBeenDrawn && !isMarked) {
+            borderStyle = "border-emerald-400/70 bg-emerald-900/60";
+            badge = `<span class="absolute top-1 right-1 text-[10px] text-emerald-300 font-bold">Salió</span>`;
+          }
+
+          return `
+            <div class="relative rounded-xl p-2 text-center border-2 ${borderStyle}">
+              ${badge}
+              <div class="text-2xl sm:text-3xl leading-none mb-1">${card.emoji}</div>
+              <p class="text-[9px] sm:text-[10px] font-bold text-white truncate">${card.name}</p>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    // Confirmar Ganador
+    document.getElementById("btn-confirm-winner").addEventListener("click", async () => {
+      if (!state.roomData || !state.roomData.activeClaim) return;
+      const claim = state.roomData.activeClaim;
+      try {
+        await updateDoc(getRoomDocRef(state.roomCode), {
+          winner: {
+            playerId: claim.playerId,
+            playerName: claim.playerName,
+            boardId: claim.boardId,
+            victoryMode: state.roomData.victoryMode || "linea",
+            timestamp: Date.now()
+          },
+          activeClaim: null,
+          status: "finished"
+        });
+      } catch (err) {
+        showToast("Error al confirmar ganador.", "error");
+      }
+    });
+
+    // Rechazar (Falsa Alarma)
+    document.getElementById("btn-reject-claim").addEventListener("click", async () => {
+      if (!state.roomData || !state.roomData.activeClaim) return;
+      const claim = state.roomData.activeClaim;
+      try {
+        await updateDoc(getRoomDocRef(state.roomCode), {
+          activeClaim: null,
+          lastFalseAlarm: {
+            playerId: claim.playerId,
+            playerName: claim.playerName,
+            timestamp: Date.now()
+          }
+        });
+        showToast("Falsa alarma descartada. ¡El juego continúa!", "info");
+      } catch (err) {
+        showToast("Error al descartar alerta.", "error");
+      }
+    });
+
+    // =========================================================================
+    // 🏆 CELEBRACIÓN DEL GANADOR + CONFETI
+    // =========================================================================
+    function showWinnerCelebration(winner) {
+      document.getElementById("winner-name-display").textContent = `🎉 ${winner.playerName} 🎉`;
+      document.getElementById("winner-details-display").textContent =
+        `Ganó con la Tabla #${winner.boardId} • Modo: ${VICTORY_LABELS[winner.victoryMode] || "Línea"}`;
+      document.getElementById("modal-winner").classList.remove("hidden");
+      launchConfetti();
+    }
+
+    document.getElementById("btn-close-winner-modal").addEventListener("click", () => {
+      document.getElementById("modal-winner").classList.add("hidden");
+    });
+
+    // =========================================================================
+    // 📋 BOTONES DE COPIAR CÓDIGO Y SALIR DE SALA
+    // =========================================================================
+    document.getElementById("btn-copy-mod-code").addEventListener("click", () => {
+      if (state.roomCode) copyTextToClipboard(state.roomCode);
+    });
+    document.getElementById("btn-copy-header").addEventListener("click", () => {
+      if (state.roomCode) copyTextToClipboard(state.roomCode);
+    });
+
+    function leaveRoom() {
+      stopAutoDraw();
+      if (state.unsubscribeRoom) {
+        state.unsubscribeRoom();
+        state.unsubscribeRoom = null;
+      }
+      state.role = null;
+      state.roomCode = null;
+      state.selectedBoardId = null;
+      state.roomData = null;
+      switchView("view-lobby");
+    }
+
+    document.getElementById("btn-leave-room").addEventListener("click", () => {
+      openConfirmModal(
+        "¿Salir de la sala?",
+        "Volverás a la pantalla principal de Lotería Navideña.",
+        leaveRoom
+      );
+    });
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // ❄️ ANIMACIÓN SUTIL DE COPOS DE NIEVE EN CANVAS
+    // =========================================================================
+    function initSnowAnimation() {
+      const canvas = document.getElementById("snow-canvas");
+      const ctx = canvas.getContext("2d");
+      let width = (canvas.width = window.innerWidth);
+      let height = (canvas.height = window.innerHeight);
+
+      window.addEventListener("resize", () => {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+      });
+
+      const flakes = Array.from({ length: 55 }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 2.5 + 1,
+        speedY: Math.random() * 0.7 + 0.35,
+        drift: Math.random() * 0.6 - 0.3,
+        opacity: Math.random() * 0.55 + 0.2
+      }));
+
+      function animateSnow() {
+        ctx.clearRect(0, 0, width, height);
+        flakes.forEach((f) => {
+          f.y += f.speedY;
+          f.x += f.drift;
+          if (f.y > height) {
+            f.y = -5;
+            f.x = Math.random() * width;
+          }
+          if (f.x > width) f.x = 0;
+          if (f.x < 0) f.x = width;
+
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 255, 255, ${f.opacity})`;
+          ctx.fill();
+        });
+        requestAnimationFrame(animateSnow);
+      }
+      animateSnow();
+    }
+
+    // =========================================================================
+    // 🎊 ANIMACIÓN DE CONFETI PARA CELEBRAR AL GANADOR
+    // =========================================================================
+    function launchConfetti() {
+      const canvas = document.getElementById("confetti-canvas");
+      const ctx = canvas.getContext("2d");
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+
+      const colors = ["#fbbf24", "#ef4444", "#10b981", "#ffffff", "#f59e0b"];
+      const pieces = Array.from({ length: 130 }, () => ({
+        x: Math.random() * canvas.width,
+        y: Math.random() * -canvas.height * 0.5,
+        w: Math.random() * 9 + 5,
+        h: Math.random() * 5 + 4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: Math.random() * 4 + 2.5,
+        vx: Math.random() * 3 - 1.5,
+        rot: Math.random() * 360,
+        vrot: Math.random() * 8 - 4
+      }));
+
+      let frames = 0;
+      function animateConfetti() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach((p) => {
+          p.y += p.vy;
+          p.x += p.vx;
+          p.rot += p.vrot;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate((p.rot * Math.PI) / 180);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 220) {
+          requestAnimationFrame(animateConfetti);
+        } else {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+      animateConfetti();
+    }
+
+    window.addEventListener("load", () => {
+      initSnowAnimation();
+    });
+  </script>
+</body>
+
+</html>
